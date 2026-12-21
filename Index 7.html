@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POS Bakso Mas Adit</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#fff8f1;color:#2b2118}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 14px;background:#c2410c;color:#fff;font-weight:700}
+button.ghost{background:#ffedd5;color:#9a3412}button.danger{background:#fee2e2;color:#b91c1c}
+input,select,textarea{width:100%;padding:11px;border:1px solid #fed7aa;border-radius:12px;background:#fff}
+#login{max-width:380px;margin:8vh auto;background:#fff;padding:28px;border-radius:22px;box-shadow:0 18px 50px #7c2d1222}
+#app{display:none;min-height:100vh}.side{position:fixed;inset:0 auto 0 0;width:220px;background:#431407;color:#fff;padding:22px 14px}
+.side h1{font-size:21px;margin:4px 8px 24px}.nav{display:block;width:100%;text-align:left;background:transparent;color:#fed7aa;margin:5px 0}
+.nav.on{background:#ea580c;color:#fff}.main{margin-left:220px;padding:24px;max-width:1250px}.screen{display:none}.screen.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}.card{background:#fff;border:1px solid #ffedd5;border-radius:18px;padding:18px;box-shadow:0 8px 24px #7c2d1210}
+.big{font-size:30px;font-weight:900}.muted{color:#78716c}.menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.menu button{background:#fff;color:#2b2118;border:1px solid #fed7aa;text-align:left;min-height:92px}.menu b{display:block;margin-bottom:8px}
+.cols{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ffedd5;text-align:left}canvas{width:100%;height:260px}
+@media(max-width:760px){.side{inset:auto 0 0 0;width:auto;height:68px;display:flex;padding:8px;z-index:5}.side h1{display:none}.nav{font-size:12px;text-align:center;padding:8px 2px}.main{margin:0;padding:16px 14px 92px}.cols{grid-template-columns:1fr}}
+</style></head><body>
+<section id="login"><h1>🍜 Bakso Mas Adit</h1><p class="muted">Login kasir dulu met</p>
+<label>Email<input id="email" type="email" autocomplete="username"></label><br>
+<label>Password<input id="password" type="password" autocomplete="current-password"></label><br>
+<button style="width:100%" onclick="login()">Login</button><p id="loginMsg" class="muted"></p></section>
+
+<div id="app"><aside class="side"><h1>🍜 Bakso<br>Mas Adit</h1>
+<button class="nav on" data-s="dashboard">Dashboard</button><button class="nav" data-s="penjualan">Penjualan</button>
+<button class="nav" data-s="produk">Produk</button><button class="nav" data-s="laporan">Laporan</button>
+<button class="nav" data-s="pengaturan">Pengaturan</button><button class="nav" onclick="logout()">Logout</button></aside>
+
+<main class="main">
+<section id="dashboard" class="screen on"><h2>Dashboard Hari Ini</h2><div class="grid">
+<div class="card">Omzet<div class="big" id="omzet">Rp0</div></div><div class="card">Transaksi<div class="big" id="trx">0</div></div>
+<div class="card">Rata-rata<div class="big" id="avg">Rp0</div></div><div class="card">Paling Laku<div class="big" id="best" style="font-size:22px">-</div></div></div>
+<div class="cols" style="margin-top:16px"><div class="card"><h3>Penjualan per Jam</h3><canvas id="line" width="700" height="300"></canvas></div>
+<div class="card"><h3>Komposisi Omzet</h3><canvas id="donut" width="360" height="300"></canvas><div id="legend"></div></div></div></section>
+
+<section id="penjualan" class="screen"><h2>Penjualan</h2><div class="cols"><div>
+<div id="menus" class="menu"></div><div class="card" style="margin-top:14px"><h3>Tambahan Lain-Lain</h3>
+<div class="row"><input id="customName" placeholder="Setengah / 2 biji / gede doang / mie doang"><input id="customPrice" type="number" placeholder="Harga"></div><br>
+<button class="ghost" onclick="addCustom()">+ Tambah Custom</button></div></div>
+<div class="card"><h3>Transaksi Ini</h3><div id="cart"></div><hr><div class="row"><b>Total</b><b id="cartTotal">Rp0</b></div><br>
+<button style="width:100%" onclick="saveTrx()">Simpan Transaksi</button><p id="saveMsg" class="muted"></p></div></div></section>
+
+<section id="produk" class="screen"><h2>Produk</h2><div class="card"><h3 id="prodTitle">Tambah / Edit Menu</h3>
+<input type="hidden" id="prodId"><div class="grid"><input id="prodName" placeholder="Nama menu">
+<input id="prodPrice" type="number" placeholder="Harga"><select id="prodCat"><option>Mie & Bakso</option><option>Minuman</option><option>Tambahan</option></select>
+<select id="prodActive"><option value="true">Aktif dijual</option><option value="false">Nonaktif</option></select></div><br>
+<button onclick="saveProduct()">Simpan Produk</button> <button class="ghost" onclick="clearProduct()">Bersihkan</button></div>
+<div class="card" style="margin-top:14px;overflow:auto"><table><thead><tr><th>Menu</th><th>Kategori</th><th>Harga</th><th>Status</th><th></th></tr></thead><tbody id="prodRows"></tbody></table></div></section>
+
+<section id="laporan" class="screen"><h2>Laporan</h2><div class="card"><h3>Format WA Boss Pusat</h3>
+<textarea id="wa" rows="18" readonly></textarea><br><br><button onclick="copyWA()">Salin Laporan</button></div>
+<div class="card" style="margin-top:14px"><h3>Riwayat Transaksi Hari Ini</h3><div id="history"></div></div></section>
+
+<section id="pengaturan" class="screen"><h2>Pengaturan</h2><div class="card">
+<label>Nama Toko<input id="storeName"></label><br><label>Outlet<input id="outletName"></label><br>
+<label><input id="incDetails" type="checkbox" style="width:auto"> Sertakan rincian produk</label><br><br>
+<label><input id="incSummary" type="checkbox" style="width:auto"> Sertakan ringkasan</label><br><br>
+<label>Catatan Penutup<textarea id="closingNote"></textarea></label><br>
+<button onclick="saveSettings()">Simpan Pengaturan</button><p id="setMsg" class="muted"></p></div></section>
+</main></div>
+<script>
+const SUPABASE_URL='https://nqstqloiwtvmrlgjbljf.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_1dJsSS_nTHug_WLTw144Xw_QdxY_HHu';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let menus=[],cart=[],items=[],trxs=[],settings={store_name:'Bakso Mas Adit'};
+const rp=n=>'Rp'+Number(n||0).toLocaleString('id-ID'), $=id=>document.getElementById(id);
+document.querySelectorAll('.nav[data-s]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav,.screen').forEach(x=>x.classList.remove('on'));b.classList.add('on');$(b.dataset.s).classList.add('on')});
+async function login(){const{error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});$('loginMsg').textContent=error?error.message:'Berhasil, loading...';if(!error)start()}
+async function logout(){await db.auth.signOut();location.reload()}
+async function start(){const{data}=await db.auth.getSession();if(!data.session)return;$('login').style.display='none';$('app').style.display='block';await loadAll()}
+async function loadAll(){
+ let r=await db.from('menus').select('*').order('category').order('name'); if(r.error)return alert(r.error.message); menus=r.data;
+ const start=new Date();start.setHours(0,0,0,0);
+ r=await db.from('transactions').select('*').gte('created_at',start.toISOString()).order('created_at',{ascending:false});trxs=r.data||[];
+ r=await db.from('transaction_items').select('*').gte('created_at',start.toISOString());items=r.data||[];
+ r=await db.from('settings').select('*').eq('id',1).single();if(r.data)settings=r.data;
+ renderMenus();renderProducts();renderDash();renderReport();fillSettings();
+}
+function renderMenus(){$('menus').innerHTML=menus.filter(m=>m.is_active).map(m=>`<button onclick="addCart('${m.id}')"><b>${m.name}</b>${rp(m.price)}<br><small>${m.category}</small></button>`).join('')}
+function addCart(id){const m=menus.find(x=>x.id===id),f=cart.find(x=>x.menu_id===id);f?f.qty++:cart.push({menu_id:id,name:m.name,price:m.price,qty:1});renderCart()}
+function addCustom(){const name=$('customName').value.trim(),price=+$('customPrice').value;if(!name||!price)return alert('Isi nama dan harga custom dulu');cart.push({menu_id:null,name,price,qty:1});$('customName').value='';$('customPrice').value='';renderCart()}
+function renderCart(){$('cart').innerHTML=cart.map((x,i)=>`<div class="row"><span>${x.qty}x ${x.name}</span><span>${rp(x.price*x.qty)} <button class="danger" onclick="cart.splice(${i},1);renderCart()">×</button></span></div>`).join('')||'<p class="muted">Belum ada item</p>';
+$('cartTotal').textContent=rp(cart.reduce((a,x)=>a+x.price*x.qty,0))}
+async function saveTrx(){if(!cart.length)return;const total=cart.reduce((a,x)=>a+x.price*x.qty,0);
+ const{data,error}=await db.from('transactions').insert({total}).select().single();if(error)return $('saveMsg').textContent=error.message;
+ const rows=cart.map(x=>({transaction_id:data.id,menu_id:x.menu_id,name:x.name,price:x.price,qty:x.qty,subtotal:x.price*x.qty}));
+ const r=await db.from('transaction_items').insert(rows);if(r.error)return $('saveMsg').textContent=r.error.message;
+ cart=[];renderCart();$('saveMsg').textContent='Transaksi tersimpan ✅';await loadAll()}
+function renderProducts(){$('prodRows').innerHTML=menus.map(m=>`<tr><td>${m.name}</td><td>${m.category}</td><td>${rp(m.price)}</td><td>${m.is_active?'Aktif':'Nonaktif'}</td>
+<td><button class="ghost" onclick="editProduct('${m.id}')">Edit</button></td></tr>`).join('')}
+function editProduct(id){const m=menus.find(x=>x.id===id);$('prodId').value=id;$('prodName').value=m.name;$('prodPrice').value=m.price;$('prodCat').value=m.category;$('prodActive').value=String(m.is_active);scrollTo(0,0)}
+function clearProduct(){$('prodId').value='';$('prodName').value='';$('prodPrice').value=''}
+async function saveProduct(){const row={name:$('prodName').value.trim(),price:+$('prodPrice').value,category:$('prodCat').value,is_active:$('prodActive').value==='true'};
+ const r=$('prodId').value?await db.from('menus').update(row).eq('id',$('prodId').value):await db.from('menus').insert(row);
+ if(r.error)return alert(r.error.message);clearProduct();await loadAll()}
+function grouped(){const g={};items.forEach(x=>{g[x.name]=g[x.name]||{qty:0,total:0};g[x.name].qty+=x.qty;g[x.name].total+=x.subtotal});return g}
+function renderDash(){const total=trxs.reduce((a,x)=>a+x.total,0),g=grouped(),best=Object.entries(g).sort((a,b)=>b[1].qty-a[1].qty)[0];
+ $('omzet').textContent=rp(total);$('trx').textContent=trxs.length;$('avg').textContent=rp(trxs.length?total/trxs.length:0);$('best').textContent=best?best[0]+' ('+best[1].qty+')':'-';
+ const hours=Array(24).fill(0);trxs.forEach(x=>hours[new Date(x.created_at).getHours()]+=x.total);drawLine(hours);drawDonut(g,total)}
+function drawLine(h){const c=$('line'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);const max=Math.max(...h,1);x.strokeStyle='#ea580c';x.lineWidth=4;x.beginPath();
+ h.forEach((v,i)=>{const px=30+i*(c.width-50)/23,py=c.height-35-(v/max)*(c.height-70);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+ x.fillStyle='#78716c';[0,6,12,18,23].forEach(i=>x.fillText(i+':00',25+i*(c.width-50)/23,c.height-10))}
+function drawDonut(g,total){const c=$('donut'),x=c.getContext('2d'),cols=['#ea580c','#f59e0b','#16a34a','#0284c7','#9333ea','#db2777','#65a30d','#0891b2'];x.clearRect(0,0,c.width,c.height);
+ let a=-Math.PI/2,i=0,leg='';Object.entries(g).sort((p,q)=>q[1].total-p[1].total).forEach(([n,v])=>{const p=total?v.total/total:0;x.beginPath();x.moveTo(150,140);x.arc(150,140,105,a,a+p*Math.PI*2);x.fillStyle=cols[i%cols.length];x.fill();a+=p*Math.PI*2;
+ leg+=`<div class="row"><span>● ${n}</span><b>${(p*100).toFixed(1)}%</b></div>`;i++});x.beginPath();x.arc(150,140,58,0,7);x.fillStyle='#fff';x.fill();$('legend').innerHTML=leg||'<p class="muted">Belum ada penjualan</p>'}
+function renderReport(){const total=trxs.reduce((a,x)=>a+x.total,0),g=grouped(),d=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ let t=`*LAPORAN PENJUALAN*\n${settings.store_name||'Bakso Mas Adit'}${settings.outlet_name?' - '+settings.outlet_name:''}\n${d}\n\n`;
+ if(settings.include_details!==false){t+='*Rincian Produk*\n'+(Object.entries(g).map(([n,v])=>`${n}: ${v.qty} x = ${rp(v.total)}`).join('\n')||'-')+'\n\n'}
+ if(settings.include_summary!==false)t+=`*Total Transaksi:* ${trxs.length}\n*Total Omzet:* ${rp(total)}\n`;
+ if(settings.closing_note)t+='\n'+settings.closing_note;$('wa').value=t;
+ $('history').innerHTML=trxs.map(x=>`<div class="row"><span>${new Date(x.created_at).toLocaleTimeString('id-ID')}</span><b>${rp(x.total)}</b></div>`).join('')||'<p class="muted">Belum ada transaksi</p>'}
+async function copyWA(){await navigator.clipboard.writeText($('wa').value);alert('Laporan tersalin, tinggal paste ke WA')}
+function fillSettings(){$('storeName').value=settings.store_name||'';$('outletName').value=settings.outlet_name||'';$('incDetails').checked=settings.include_details!==false;$('incSummary').checked=settings.include_summary!==false;$('closingNote').value=settings.closing_note||''}
+async function saveSettings(){const row={id:1,store_name:$('storeName').value,outlet_name:$('outletName').value,include_details:$('incDetails').checked,include_summary:$('incSummary').checked,closing_note:$('closingNote').value};
+ const r=await db.from('settings').upsert(row);$('setMsg').textContent=r.error?r.error.message:'Pengaturan tersimpan ✅';if(!r.error)await loadAll()}
+start();
+</script></body></html>
